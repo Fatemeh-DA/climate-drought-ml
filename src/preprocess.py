@@ -2,6 +2,7 @@ import geopandas as gpd
 import pandas as pd
 import xarray as xr
 from shapely.geometry import Point
+import pandas as pd
 
 
 def load_climate_data(nc_path: str) -> pd.DataFrame:
@@ -50,3 +51,29 @@ def filter_by_province(df: pd.DataFrame, geometry) -> pd.DataFrame:
     geo_df = gpd.GeoDataFrame(df.copy(), geometry=geometry_points)
     # geo_df = geo_df.set_crs(gdf.crs, allow_override=True)  # Uncomment if needed
     return geo_df[geo_df.within(geometry)]
+
+
+def create_col_name(attr: str) -> list:
+    return ['year'] + [f'{attr}_{i}' for i in range(1, 13)]
+
+def transform_index_df(df: pd.DataFrame, colname: str) -> pd.DataFrame:
+    """
+    Convert wide-format index dataframe (year + 12 months) to long format with monthly datetime.
+    """
+    rows = []
+    for _, row in df.iterrows():
+        year = int(row['year'])
+        for month in range(1, 13):
+            time = pd.to_datetime(f'{year}-{month:02d}-01')
+            value = row[f'{colname}_{month}']
+            rows.append({'time': time, colname: value})
+    return pd.DataFrame(rows)
+
+def merge_indices_to_climate(df_climate: pd.DataFrame, *indices: pd.DataFrame) -> pd.DataFrame:
+    """
+    Merge multiple index time series into the climate dataframe using the 'time' column.
+    """
+    df = df_climate.drop(columns=['geometry'], errors='ignore')
+    for index_df in indices:
+        df = pd.merge(df, index_df, on='time', how='left')
+    return df
