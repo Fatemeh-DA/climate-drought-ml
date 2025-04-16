@@ -37,3 +37,25 @@ def calculate_spi(df: pd.DataFrame, group_cols=['longitude', 'latitude'], value_
     df = df.copy()
     df['spi'] = df.groupby(group_cols)[value_col].transform(calculate_spi_for_series)
     return df
+
+def classify_spi(spi: float) -> int:
+    """
+    Classify SPI into 7 standard categories.
+    
+    Returns:
+        int: Drought category label (0–6)
+    """
+    if spi >= 2.0:
+        return 6  # Extremely Wet
+    elif spi >= 1.5:
+        return 5  # Severely Wet
+    elif spi >= 1.0:
+        return 4  # Moderately Wet
+    elif spi > -1.0:
+        return 3  # Near Normal
+    elif spi >= -1.5:
+        return 2  # Moderately Dry
+    elif spi >= -2.0:
+        return 1  # Severely Dry
+    else:
+        return 0  # Extremely Dry
