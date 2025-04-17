@@ -73,7 +73,7 @@ def merge_indices_to_climate(df_climate: pd.DataFrame, *indices: pd.DataFrame) -
     """
     Merge multiple index time series into the climate dataframe using the 'time' column.
     """
-    df = df_climate.drop(columns=['geometry'], errors='ignore')
+    df = df_climate.drop(columns=['geometry', 'spi'], errors='ignore')
     for index_df in indices:
         df = pd.merge(df, index_df, on='time', how='left')
     return df
