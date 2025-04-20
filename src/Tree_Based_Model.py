@@ -5,6 +5,7 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, classification_report
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier, AdaBoostClassifier
+from sklearn.model_selection import cross_val_score
 
 
 def evaluate_fold(model, X_val, y_val):
@@ -70,7 +71,8 @@ def bayes_opt_model(model_type, X_train, y_train, X_test, y_test, n_trials=30, c
                 random_state=42
             )
 
-        scores = cross_val_score(model, X, y, cv=cv, scoring='f1_macro', n_jobs=-1)
+        scores = cross_val_score(model, X_train, y_train, cv=cv, scoring='f1_macro', n_jobs=-1)
+
         
         return scores.mean()
 
@@ -98,7 +100,8 @@ def bayes_opt_model(model_type, X_train, y_train, X_test, y_test, n_trials=30, c
         )
 
     # Cross-validate again to store fold-wise metrics
-    cv_results = cross_validate_best_model(best_model, X, y, cv=cv)
+    cv_results = cross_validate_best_model(best_model, X_train, y_train, cv=cv)
+
         # Fit on full training set
     best_model.fit(X_train, y_train)
 
