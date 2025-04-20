@@ -64,7 +64,7 @@ def bayes_opt_model(model_type, X_train, y_train, X_test, y_test, n_trials=30, c
                 random_state=42
             )
             model = AdaBoostClassifier(
-                base_estimator=base_estimator,
+                estimator=base_estimator,
                 n_estimators=trial.suggest_int('n_estimators', 50, 200),
                 learning_rate=trial.suggest_float('learning_rate', 0.1, 2.0),
                 random_state=42
@@ -91,7 +91,7 @@ def bayes_opt_model(model_type, X_train, y_train, X_test, y_test, n_trials=30, c
             random_state=42
         )
         best_model = AdaBoostClassifier(
-            base_estimator=base_estimator,
+            estimator=base_estimator,
             n_estimators=best_params['n_estimators'],
             learning_rate=best_params['learning_rate'],
             random_state=42
