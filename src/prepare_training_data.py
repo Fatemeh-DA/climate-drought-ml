@@ -25,19 +25,11 @@ def split_by_time(
     return X_train, X_test, y_train, y_test
 
 
-def drop_feature_engineering_nans(df: pd.DataFrame, label_col: str = 'spi_class') -> pd.DataFrame:
-    initial = len(df)
-    df = df.dropna()
-    print(f"Dropped {initial - len(df)} rows due to lag/rolling NaNs")
-    return df
-
-
 def prepare_tree_model_data(
     df: pd.DataFrame,
     test_start: str = '2015-01-01',
     label_col: str = 'spi_class'
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    df = drop_feature_engineering_nans(df, label_col=label_col)
     return split_by_time(df, label_col=label_col, test_start=test_start)
 
 
