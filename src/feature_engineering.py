@@ -38,6 +38,18 @@ def add_lagged_features(df: pd.DataFrame, lags: int, columns: list[str] = FEATUR
             df[f'{col}_lag_{lag}'] = df[col].shift(lag)
     return df
 
+def get_season(month):
+    if month in [12, 1, 2]:
+        return 1  # Winter
+    elif month in [3, 4, 5]:
+        return 2  # Spring
+    elif month in [6, 7, 8]:
+        return 3  # Summer
+    else:
+        return 4  # Autumn
+
+
+
 
 def generate_features_for_tree_models(df: pd.DataFrame, label_func=None, label_name='SPI', drop_tp=True) -> pd.DataFrame:
     """
@@ -58,8 +70,11 @@ def generate_features_for_tree_models(df: pd.DataFrame, label_func=None, label_n
         df = add_lagged_statistics(df, window=window)
 
     df = add_lagged_features(df, lags=12)
-
-  
+    
+    df['year'] = df['time'].dt.year
+    df['month'] = df['time'].dt.month
+    df['season'] = df['month'].apply(get_season)
+    df = df.drop(columns='time')  
 
     if drop_tp and 'tp' in df.columns:
         df.drop(columns=['tp'], inplace=True)
