@@ -49,7 +49,7 @@ def train_decision_tree_for_province(df, province_name):
         return np.mean(scores)
 
     study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=2)
+    study.optimize(objective, n_trials=50)
     best_params = study.best_params
     print("✅ Best Params:", best_params)
 
