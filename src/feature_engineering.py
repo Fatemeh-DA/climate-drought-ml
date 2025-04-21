@@ -59,8 +59,7 @@ def generate_features_for_tree_models(df: pd.DataFrame, label_func=None, label_n
 
     df = add_lagged_features(df, lags=12)
 
-    if label_func:
-        df[label_name] = df['tp'].apply(label_func)
+  
 
     if drop_tp and 'tp' in df.columns:
         df.drop(columns=['tp'], inplace=True)
