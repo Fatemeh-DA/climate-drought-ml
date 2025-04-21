@@ -3,34 +3,7 @@ import numpy as np
 from typing import Tuple
 
 
-def split_by_time(
-    df: pd.DataFrame,
-    label_col: str = 'spi_class',
-    test_start: str = '2015-01-01',
-    drop_columns: list = ['time', 'province']
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    df = df.sort_values('time')
-    train_df = df[df['time'] < test_start]
-    test_df  = df[df['time'] >= test_start]
 
-    X_train = train_df.drop(columns=drop_columns + [label_col], errors='ignore')
-    y_train = train_df[label_col]
-
-    X_test = test_df.drop(columns=drop_columns + [label_col], errors='ignore')
-    y_test = test_df[label_col]
-
-    print(f"Train class counts:\n{y_train.value_counts().sort_index()}")
-    print(f"Test class counts:\n{y_test.value_counts().sort_index()}")
-
-    return X_train, X_test, y_train, y_test
-
-
-def prepare_tree_model_data(
-    df: pd.DataFrame,
-    test_start: str = '2015-01-01',
-    label_col: str = 'spi_class'
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    return split_by_time(df, label_col=label_col, test_start=test_start)
 
 
 def build_sequences(
