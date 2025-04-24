@@ -1,64 +1,33 @@
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, TensorDataset
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, classification_report
-from sklearn.utils.class_weight import compute_class_weight
 import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+
+from torch.utils.data import DataLoader, TensorDataset
+from sklearn.metrics import (
+    accuracy_score, f1_score, precision_score, recall_score,
+    confusion_matrix, ConfusionMatrixDisplay
+)
+from sklearn.model_selection import StratifiedKFold
+from sklearn.utils.class_weight import compute_class_weight
 import optuna
 
-
-from sklearn.model_selection import StratifiedKFold
-from torch.utils.data import DataLoader, TensorDataset
-from sklearn.metrics import f1_score
-
-def transformer_cross_val(X_seq, y_seq, model_args, folds=5, device='cuda'):
-    skf = StratifiedKFold(n_splits=folds, shuffle=True, random_state=42)
-    fold_scores = []
-
-    for fold, (train_idx, val_idx) in enumerate(skf.split(X_seq, y_seq)):
-        print(f"\n🔁 Fold {fold + 1}/{folds}")
-
-        X_train, X_val = X_seq[train_idx], X_seq[val_idx]
-        y_train, y_val = y_seq[train_idx], y_seq[val_idx]
-
-        model = TransformerClassifier(**model_args).to(device)
-        weights = compute_class_weights(y_train)
-        criterion = nn.CrossEntropyLoss(weight=weights.to(device))
-        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-
-        train_loader = DataLoader(TensorDataset(torch.tensor(X_train, dtype=torch.float32),
-                                                torch.tensor(y_train, dtype=torch.long)),
-                                  batch_size=64, shuffle=True)
-
-        val_loader = DataLoader(TensorDataset(torch.tensor(X_val, dtype=torch.float32),
-                                              torch.tensor(y_val, dtype=torch.long)),
-                                batch_size=64)
-
-        model = train_model(model, train_loader, val_loader, criterion, optimizer, epochs=15, device=device)
-
-        model.eval()
-        with torch.no_grad():
-            X_val_tensor = torch.tensor(X_val, dtype=torch.float32).to(device)
-            preds = model(X_val_tensor).argmax(dim=1).cpu().numpy()
-            f1 = f1_score(y_val, preds, average='macro')
-            fold_scores.append(f1)
-
-    print("\nFold F1_macro scores:", fold_scores)
-    return fold_scores
-
+os.makedirs("results", exist_ok=True)
 
 class TransformerClassifier(nn.Module):
     def __init__(self, input_dim, d_model, num_classes, nhead=4, num_layers=2, dropout=0.1):
         super().__init__()
         self.input_proj = nn.Linear(input_dim, d_model)
-        encoder_layer = nn.TransformerEncoderLayer(d_model=d_model, nhead=nhead, dropout=dropout, batch_first=True)
+        encoder_layer = nn.TransformerEncoderLayer(d_model, nhead, dropout=dropout, batch_first=True)
         self.transformer = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
         self.classifier = nn.Linear(d_model, num_classes)
 
     def forward(self, x):
-        x = self.input_proj(x)  # [batch, seq_len, d_model]
+        x = self.input_proj(x)
         x = self.transformer(x)
-        return self.classifier(x[:, -1, :])  # Use last token
+        return self.classifier(x[:, -1, :])  # use last token
 
 
 def compute_class_weights(y):
@@ -67,128 +36,145 @@ def compute_class_weights(y):
     return torch.tensor(weights, dtype=torch.float)
 
 
-def train_model(model, train_loader, val_loader, criterion, optimizer, epochs=20, device='cpu'):
-    model.to(device)
-    best_model = None
-    best_val_f1 = 0
+def train_transformer_model(model, train_loader, val_loader, criterion, optimizer, device='cpu', epochs=20):
+    best_f1 = 0
+    best_model_state = None
 
     for epoch in range(epochs):
         model.train()
         for X_batch, y_batch in train_loader:
             X_batch, y_batch = X_batch.to(device), y_batch.to(device)
             optimizer.zero_grad()
-            outputs = model(X_batch)
-            loss = criterion(outputs, y_batch)
+            logits = model(X_batch)
+            loss = criterion(logits, y_batch)
             loss.backward()
             optimizer.step()
 
-        # Evaluate
+        # Evaluate on validation
         model.eval()
         y_true, y_pred = [], []
         with torch.no_grad():
             for X_batch, y_batch in val_loader:
                 X_batch = X_batch.to(device)
-                outputs = model(X_batch)
-                preds = torch.argmax(outputs, dim=1).cpu()
+                preds = model(X_batch).argmax(dim=1).cpu().numpy()
                 y_true.extend(y_batch.numpy())
-                y_pred.extend(preds.numpy())
+                y_pred.extend(preds)
 
         f1 = f1_score(y_true, y_pred, average='macro')
-        if f1 > best_val_f1:
-            best_val_f1 = f1
-            best_model = model.state_dict()
+        if f1 > best_f1:
+            best_f1 = f1
+            best_model_state = model.state_dict()
 
-        print(f"Epoch {epoch+1}: Val F1_macro = {f1:.4f}")
-
-    model.load_state_dict(best_model)
+    model.load_state_dict(best_model_state)
     return model
 
 
-def evaluate_model(model, X_test, y_test, device='cpu'):
-    model.eval()
-    with torch.no_grad():
-        X_test = torch.tensor(X_test, dtype=torch.float32).to(device)
-        outputs = model(X_test)
-        preds = torch.argmax(outputs, dim=1).cpu().numpy()
+def train_transformer_for_province(name, X_seq, y_seq, X_test, y_test, n_trials=30, device='cuda' if torch.cuda.is_available() else 'cpu'):
+    print(f"\n🔁 Training Transformer for {name}")
+    input_dim = X_seq.shape[2]
+    num_classes = len(np.unique(y_seq))
+    results = []
 
-    y_test = y_test.numpy()
-    return {
-        "accuracy": accuracy_score(y_test, preds),
-        "f1_macro": f1_score(y_test, preds, average='macro'),
-        "f1_weighted": f1_score(y_test, preds, average='weighted'),
-        "precision_macro": precision_score(y_test, preds, average='macro'),
-        "recall_macro": recall_score(y_test, preds, average='macro'),
-        "report": classification_report(y_test, preds)
-    }
-
-
-def run_transformer_training(X_seq_train, y_seq_train, X_seq_test, y_seq_test, n_trials=30, batch_size=64, device='cuda' if torch.cuda.is_available() else 'cpu'):
-    input_dim = X_seq_train.shape[2]
-    num_classes = len(np.unique(y_seq_train))
-
+    # Optuna optimization
     def objective(trial):
         d_model = trial.suggest_categorical('d_model', [32, 64, 128])
         nhead = trial.suggest_categorical('nhead', [2, 4, 8])
         num_layers = trial.suggest_int('num_layers', 1, 3)
-        lr = trial.suggest_float('lr', 1e-4, 1e-2, log=True)
         dropout = trial.suggest_float('dropout', 0.1, 0.5)
+        lr = trial.suggest_float('lr', 1e-4, 1e-2, log=True)
 
         model = TransformerClassifier(input_dim, d_model, num_classes, nhead, num_layers, dropout).to(device)
-        weights = compute_class_weights(y_seq_train)
+        weights = compute_class_weights(y_seq)
         criterion = nn.CrossEntropyLoss(weight=weights.to(device))
         optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
-        # Data loaders
-        dataset = TensorDataset(torch.tensor(X_seq_train, dtype=torch.float32),
-                                torch.tensor(y_seq_train, dtype=torch.long))
-        train_loader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
+        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+        macro_scores = []
 
-        val_loader = DataLoader(dataset, batch_size=batch_size)
+        for train_idx, val_idx in skf.split(X_seq, y_seq):
+            train_ds = TensorDataset(torch.tensor(X_seq[train_idx], dtype=torch.float32),
+                                     torch.tensor(y_seq[train_idx], dtype=torch.long))
+            val_ds = TensorDataset(torch.tensor(X_seq[val_idx], dtype=torch.float32),
+                                   torch.tensor(y_seq[val_idx], dtype=torch.long))
 
-        model = train_model(model, train_loader, val_loader, criterion, optimizer, epochs=15, device=device)
+            train_loader = DataLoader(train_ds, batch_size=64, shuffle=True)
+            val_loader = DataLoader(val_ds, batch_size=64)
 
-        # Evaluate on val set
-        model.eval()
-        y_true, y_pred = [], []
-        with torch.no_grad():
-            for X_batch, y_batch in val_loader:
-                X_batch = X_batch.to(device)
-                outputs = model(X_batch)
-                preds = torch.argmax(outputs, dim=1).cpu()
-                y_true.extend(y_batch.numpy())
-                y_pred.extend(preds.numpy())
+            model = train_transformer_model(model, train_loader, val_loader, criterion, optimizer, device, epochs=15)
+            model.eval()
 
-        return f1_score(y_true, y_pred, average='macro')
+            y_true, y_pred = [], []
+            with torch.no_grad():
+                for Xb, yb in val_loader:
+                    Xb = Xb.to(device)
+                    preds = model(Xb).argmax(dim=1).cpu().numpy()
+                    y_true.extend(yb.numpy())
+                    y_pred.extend(preds)
 
-    study = optuna.create_study(direction='maximize')
+            macro_scores.append(f1_score(y_true, y_pred, average='macro'))
+
+        return np.mean(macro_scores)
+
+    study = optuna.create_study(direction="maximize")
     study.optimize(objective, n_trials=n_trials)
-
-    # Final model training with best params
     best_params = study.best_params
-    print("Best Params:", best_params)
+    print("✅ Best Transformer Params:", best_params)
 
+    # Save best params
+    pd.DataFrame([best_params]).to_csv(f"results/transformer_{name}_best_params.csv", index=False)
+
+    # === Retrain on full train set
     final_model = TransformerClassifier(input_dim, best_params['d_model'], num_classes,
                                         nhead=best_params['nhead'],
                                         num_layers=best_params['num_layers'],
                                         dropout=best_params['dropout']).to(device)
 
-    weights = compute_class_weights(y_seq_train)
+    weights = compute_class_weights(y_seq)
     criterion = nn.CrossEntropyLoss(weight=weights.to(device))
     optimizer = torch.optim.Adam(final_model.parameters(), lr=best_params['lr'])
 
-    # Full training
-    full_dataset = TensorDataset(torch.tensor(X_seq_train, dtype=torch.float32),
-                                 torch.tensor(y_seq_train, dtype=torch.long))
-    train_loader = DataLoader(full_dataset, batch_size=batch_size, shuffle=True)
-    final_model = train_model(final_model, train_loader, train_loader, criterion, optimizer, epochs=20, device=device)
+    # Train and test
+    train_loader = DataLoader(TensorDataset(torch.tensor(X_seq, dtype=torch.float32),
+                                            torch.tensor(y_seq, dtype=torch.long)), batch_size=64, shuffle=True)
+    test_loader = DataLoader(TensorDataset(torch.tensor(X_test, dtype=torch.float32),
+                                           torch.tensor(y_test, dtype=torch.long)), batch_size=64)
 
-    # Final evaluation
-    test_metrics = evaluate_model(final_model, X_seq_test, torch.tensor(y_seq_test), device=device)
-    print("\nFinal Test Metrics:")
-    for k, v in test_metrics.items():
-        if k != "report":
-            print(f"{k}: {v:.4f}")
-        else:
-            print(v)
+    final_model = train_transformer_model(final_model, train_loader, test_loader, criterion, optimizer, device)
 
-    return final_model, best_params, test_metrics
+    final_model.eval()
+    y_true, y_pred = [], []
+    with torch.no_grad():
+        for Xb, yb in test_loader:
+            Xb = Xb.to(device)
+            preds = final_model(Xb).argmax(dim=1).cpu().numpy()
+            y_true.extend(yb.numpy())
+            y_pred.extend(preds)
+
+    # Save test metrics
+    test_metrics = {
+        "province": name,
+        "model": "Transformer",
+        "fold": "test",
+        "type": "test",
+        "accuracy": accuracy_score(y_true, y_pred),
+        "f1_macro": f1_score(y_true, y_pred, average='macro'),
+        "f1_weighted": f1_score(y_true, y_pred, average='weighted'),
+        "precision_macro": precision_score(y_true, y_pred, average='macro'),
+        "recall_macro": recall_score(y_true, y_pred, average='macro')
+    }
+
+    pd.DataFrame([test_metrics]).to_csv(f"results/transformer_{name}_results.csv", index=False)
+
+    # Save confusion matrix
+    cm = confusion_matrix(y_true, y_pred, labels=sorted(np.unique(y_seq)))
+    fig, ax = plt.subplots(figsize=(8, 6))
+    disp = ConfusionMatrixDisplay(cm, display_labels=sorted(np.unique(y_seq)))
+    with open(f"results/cm_transformer_{name}.txt", "w") as f:
+        f.write(str(cm))
+    disp.plot(cmap='Purples', ax=ax, values_format='d')
+    plt.title(f"Confusion Matrix - Transformer ({name})")
+    plt.tight_layout()
+    plt.savefig(f"results/confusion_matrix_transformer_{name}.png", dpi=300)
+    plt.close()
+
+    print(f"📊 Finished Transformer for {name} ✅")
