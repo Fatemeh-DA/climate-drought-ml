@@ -3,6 +3,7 @@ from sklearn.tree import DecisionTreeClassifier  # for base_estimator
 from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
 import optuna
 import numpy as np
+import pandas as pd
 from sklearn.metrics import (
     accuracy_score, f1_score, precision_score, recall_score,
     classification_report, confusion_matrix, ConfusionMatrixDisplay
