@@ -52,6 +52,6 @@ All models are tuned using [Optuna](https://optuna.org) and evaluated with:
 ```
 Install required packages:
 
-pip install -r requirements.txt
+```pip install -r requirements.txt```
 
 
