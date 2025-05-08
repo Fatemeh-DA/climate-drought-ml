@@ -1,0 +1,2 @@
+province,model,fold,type,accuracy,f1_macro,f1_weighted,precision_macro,recall_macro
+Golestan,Transformer,test,test,0.5294833884153766,0.4512398433847619,0.5715473674750523,0.4207990796103443,0.6179603786156098

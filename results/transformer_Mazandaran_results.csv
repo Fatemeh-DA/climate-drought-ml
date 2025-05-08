@@ -1,0 +1,2 @@
+province,model,fold,type,accuracy,f1_macro,f1_weighted,precision_macro,recall_macro
+Mazandaran,Transformer,test,test,0.453323263,0.364479009,0.503190666,0.343351663,0.492287869
