@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+
+title: "Classifying Drought Severity in Northern Iran Using Machine Learning and Integrated Climate Indices"
+
+message: "If you use this repository, please cite the accompanying paper."
+
+type: software
+
+authors:
+  - family-names: "Dehghani"
+    given-names: "Fatemeh"
+
+  - family-names: "Molavi-Arabshahi"
+    given-names: "Mahboubeh"
+
+repository-code: "https://github.com/Fatemeh-DA/climate-drought-ml"
+
+identifiers:
+  - type: doi
+    value: 10.1002/joc.70188
+
+license: MIT
+
+version: 1.0.0
