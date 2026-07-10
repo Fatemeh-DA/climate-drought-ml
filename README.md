@@ -105,9 +105,6 @@ Hyperparameters are optimized using Bayesian optimization through **Optuna**.
 ```text
 .
 ├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── README.md
 │
 ├── figures/
 │
