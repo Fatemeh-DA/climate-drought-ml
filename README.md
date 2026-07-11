@@ -4,16 +4,17 @@
 
 [![Journal](https://img.shields.io/badge/Journal-International%20Journal%20of%20Climatology-blue)](https://rmets.onlinelibrary.wiley.com/journal/10970088)
 [![DOI](https://img.shields.io/badge/DOI-10.1002%2Fjoc.70188-success)](https://doi.org/10.1002/joc.70188)
-[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](...)
+[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Fatemeh-DA/climate-drought-ml/blob/master/LICENSE)
 
 <p align="center">
   <img src="figures/workflow.png" width="900">
 </p>
+<p align="center"><em>Figure 1. Overview of the proposed drought classification pipeline.</em></p>
 
 ---
 
-# Overview
+## Overview
 
 Drought monitoring is essential for agriculture, water resource management, and climate adaptation. This repository provides the official implementation of a machine learning framework for **multi-class drought severity classification** using climate reanalysis data and large-scale climate indices.
 
@@ -23,9 +24,9 @@ The study focuses on three provinces in northern Iran (Golestan, Guilan, and Maz
 
 ---
 
-# Highlights
+## Highlights
 
-- Official implementation of a peer-reviewed Q1 journal publication
+- Official implementation accompanying a peer-reviewed publication in the International Journal of Climatology (Q1)
 - End-to-end reproducible machine learning pipeline
 - ERA5 climate reanalysis integrated with NAO, SOI, and ONI climate indices
 - Comparison of classical machine learning and Transformer-based deep learning
@@ -35,7 +36,7 @@ The study focuses on three provinces in northern Iran (Golestan, Guilan, and Maz
 
 ---
 
-# Research Contributions
+## Research Contributions
 
 This repository implements a complete machine learning workflow for drought severity classification, including
 
@@ -48,11 +49,11 @@ This repository implements a complete machine learning workflow for drought seve
 - cross-validation and independent testing
 - statistical comparison between competing models
 
-Rather than introducing a new machine learning algorithm, this work provides a rigorous comparative evaluation of multiple approaches under a unified experimental framework.
+This work provides a comprehensive experimental framework for evaluating multiple machine learning approaches for drought severity classification.
 
 ---
 
-# Methodology
+## Methodology
 
 The workflow consists of the following stages:
 
@@ -83,7 +84,7 @@ The workflow consists of the following stages:
 
 ---
 
-# Models
+## Models
 
 The repository implements four supervised learning models.
 
@@ -100,7 +101,7 @@ Hyperparameters are optimized using Bayesian optimization through **Optuna**.
 
 ---
 
-# Repository Structure
+## Repository Structure
 
 ```text
 .
@@ -130,25 +131,19 @@ Hyperparameters are optimized using Bayesian optimization through **Optuna**.
 
 ---
 
-# Installation
-
-Clone the repository
+## Installation
 
 ```bash
-git clone https://github.com/Fatemeh-DA/climate-drought-ml.git
+git clone ...
 
 cd climate-drought-ml
-```
 
-Install dependencies
-
-```bash
 pip install -r requirements.txt
 ```
 
 ---
 
-# Data
+## Data
 
 The original datasets are publicly available.
 
@@ -159,11 +154,12 @@ The original datasets are publicly available.
 | SOI | NOAA PSL |
 | ONI | NOAA PSL |
 
-The datasets are publicly available and are therefore not redistributed in this repository. Detailed download instructions are provided in **data/README.md**.
+
+The datasets are publicly available and are therefore not included in this repository. Download instructions are provided in **data/README.md**.
 
 ---
 
-# Usage
+## Usage
 
 Run the complete pipeline
 
@@ -185,9 +181,9 @@ Outputs are written to the `results/` directory.
 
 ---
 
-# Experimental Results
+## Experimental Results
 
-The published study shows that **Random Forest** consistently achieved the strongest overall performance across all three study regions.
+Random Forest achieved the best overall performance across all three study regions, demonstrating consistently higher accuracy than the Decision Tree, AdaBoost, and Transformer models.
 
 | Province | Best Accuracy |
 |-----------|--------------|
@@ -199,11 +195,12 @@ The complete evaluation, including precision, recall, F1-score, confusion matric
 
 <p align="center">
   <img src="figures/radar_test_all_provinces.png" width="900">
+  <p align="center"><em>Figure 2. Comparison of model performance across the three provinces.</em></p>
 </p>
 
 ---
 
-# Reproducibility
+## Reproducibility
 
 The repository is organized to facilitate reproducible experiments.
 
@@ -220,7 +217,7 @@ Small numerical differences may occur across operating systems, hardware platfor
 
 ---
 
-# Citation
+## Citation
 
 If you use this repository in your research, please cite
 
@@ -238,6 +235,8 @@ If you use this repository in your research, please cite
 
 ---
 
-# License
+## License
 
 This project is released under the MIT License.
+
+If you find this repository useful, please consider starring it.
