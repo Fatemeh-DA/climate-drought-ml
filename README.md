@@ -2,10 +2,10 @@
 
 > Official implementation of the paper **"Classifying Drought Severity in Northern Iran Using Machine Learning and Integrated Climate Indices"** published in the *International Journal of Climatology*.
 
-[![Journal](https://img.shields.io/badge/Journal-International%20Journal%20of%20Climatology-blue)](...)
-[![DOI](https://img.shields.io/badge/DOI-10.1002%2Fjoc.70188-success)](...)
+[![Journal](https://img.shields.io/badge/Journal-International%20Journal%20of%20Climatology-blue)](https://rmets.onlinelibrary.wiley.com/journal/10970088)
+[![DOI](https://img.shields.io/badge/DOI-10.1002%2Fjoc.70188-success)](https://doi.org/10.1002/joc.70188)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](...)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](...)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Fatemeh-DA/climate-drought-ml/blob/master/LICENSE)
 
 <p align="center">
   <img src="figures/workflow.png" width="900">
