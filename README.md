@@ -122,7 +122,6 @@ Hyperparameters are optimized using Bayesian optimization through **Optuna**.
 │   ├── rf.py
 │   ├── adaboost.py
 │   ├── transformer_model.py
-│   └── seed.py
 │
 ├── main.py
 ├── requirements.txt
