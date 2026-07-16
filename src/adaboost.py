@@ -5,16 +5,21 @@ import optuna
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (
-    accuracy_score, f1_score, precision_score, recall_score,
-    classification_report, confusion_matrix, ConfusionMatrixDisplay
+    accuracy_score,
+    f1_score,
+    precision_score,
+    recall_score,
+    confusion_matrix,
+    ConfusionMatrixDisplay,
 )
 import matplotlib.pyplot as plt
+
 
 def train_adaboost_for_province(df, province_name):
     print(f"\n⚡ Training AdaBoost for {province_name}")
 
-    X = df.drop(columns=['spi_class'])
-    y = df['spi_class']
+    X = df.drop(columns=["spi_class"])
+    y = df["spi_class"]
 
     # Split
     X_train, X_test, y_train, y_test = train_test_split(
@@ -22,9 +27,13 @@ def train_adaboost_for_province(df, province_name):
     )
 
     # Drop non-numeric cols
-    drop_cols = ['time', 'province', 'location']
-    X_train = X_train.drop(columns=[col for col in drop_cols if col in X_train.columns], errors='ignore')
-    X_test = X_test.drop(columns=[col for col in drop_cols if col in X_test.columns], errors='ignore')
+    drop_cols = ["time", "province", "location"]
+    X_train = X_train.drop(
+        columns=[col for col in drop_cols if col in X_train.columns], errors="ignore"
+    )
+    X_test = X_test.drop(
+        columns=[col for col in drop_cols if col in X_test.columns], errors="ignore"
+    )
 
     # === Optuna tuning ===
     def objective(trial):
@@ -32,18 +41,21 @@ def train_adaboost_for_province(df, province_name):
             max_depth=trial.suggest_int("max_depth", 2, 10),
             criterion=trial.suggest_categorical("criterion", ["gini", "entropy"]),
             class_weight="balanced",
-            random_state=42
+            random_state=42,
         )
         model = AdaBoostClassifier(
             estimator=base_est,
             n_estimators=trial.suggest_int("n_estimators", 50, 200),
             learning_rate=trial.suggest_float("learning_rate", 0.1, 2.0),
-            random_state=42
+            random_state=42,
         )
         scores = cross_val_score(
-            model, X_train, y_train,
+            model,
+            X_train,
+            y_train,
             cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=42),
-            scoring="f1_macro", n_jobs=-1
+            scoring="f1_macro",
+            n_jobs=-1,
         )
         return np.mean(scores)
 
@@ -53,20 +65,22 @@ def train_adaboost_for_province(df, province_name):
     print("✅ Best Params:", best_params)
 
     # Save best parameters
-    pd.DataFrame([best_params]).to_csv(f"results/ab_{province_name}_best_params.csv", index=False)
+    pd.DataFrame([best_params]).to_csv(
+        f"results/ab_{province_name}_best_params.csv", index=False
+    )
 
     # === Rebuild best model ===
     best_base_est = DecisionTreeClassifier(
-        max_depth=best_params['max_depth'],
-        criterion=best_params['criterion'],
+        max_depth=best_params["max_depth"],
+        criterion=best_params["criterion"],
         class_weight="balanced",
-        random_state=42
+        random_state=42,
     )
     model = AdaBoostClassifier(
         estimator=best_base_est,
-        n_estimators=best_params['n_estimators'],
-        learning_rate=best_params['learning_rate'],
-        random_state=42
+        n_estimators=best_params["n_estimators"],
+        learning_rate=best_params["learning_rate"],
+        random_state=42,
     )
 
     # === Cross-validation metrics ===
@@ -75,17 +89,27 @@ def train_adaboost_for_province(df, province_name):
     for i, (train_idx, val_idx) in enumerate(cv.split(X_train, y_train), 1):
         model.fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
         y_pred_val = model.predict(X_train.iloc[val_idx])
-        cv_metrics.append({
-            "province": province_name,
-            "model": "AdaBoost",
-            "fold": i,
-            "type": "cv",
-            "accuracy": accuracy_score(y_train.iloc[val_idx], y_pred_val),
-            "f1_macro": f1_score(y_train.iloc[val_idx], y_pred_val, average='macro'),
-            "f1_weighted": f1_score(y_train.iloc[val_idx], y_pred_val, average='weighted'),
-            "precision_macro": precision_score(y_train.iloc[val_idx], y_pred_val, average='macro'),
-            "recall_macro": recall_score(y_train.iloc[val_idx], y_pred_val, average='macro')
-        })
+        cv_metrics.append(
+            {
+                "province": province_name,
+                "model": "AdaBoost",
+                "fold": i,
+                "type": "cv",
+                "accuracy": accuracy_score(y_train.iloc[val_idx], y_pred_val),
+                "f1_macro": f1_score(
+                    y_train.iloc[val_idx], y_pred_val, average="macro"
+                ),
+                "f1_weighted": f1_score(
+                    y_train.iloc[val_idx], y_pred_val, average="weighted"
+                ),
+                "precision_macro": precision_score(
+                    y_train.iloc[val_idx], y_pred_val, average="macro"
+                ),
+                "recall_macro": recall_score(
+                    y_train.iloc[val_idx], y_pred_val, average="macro"
+                ),
+            }
+        )
 
     # === Train full model and evaluate on test set ===
     model.fit(X_train, y_train)
@@ -97,10 +121,10 @@ def train_adaboost_for_province(df, province_name):
         "fold": "test",
         "type": "test",
         "accuracy": accuracy_score(y_test, y_pred_test),
-        "f1_macro": f1_score(y_test, y_pred_test, average='macro'),
-        "f1_weighted": f1_score(y_test, y_pred_test, average='weighted'),
-        "precision_macro": precision_score(y_test, y_pred_test, average='macro'),
-        "recall_macro": recall_score(y_test, y_pred_test, average='macro')
+        "f1_macro": f1_score(y_test, y_pred_test, average="macro"),
+        "f1_weighted": f1_score(y_test, y_pred_test, average="weighted"),
+        "precision_macro": precision_score(y_test, y_pred_test, average="macro"),
+        "recall_macro": recall_score(y_test, y_pred_test, average="macro"),
     }
 
     # Save metrics
@@ -113,7 +137,7 @@ def train_adaboost_for_province(df, province_name):
     disp = ConfusionMatrixDisplay(cm, display_labels=sorted(y.unique()))
     with open(f"results/cm_ab_{province_name}.txt", "w") as f:
         f.write(f"{cm}")
-    disp.plot(cmap='Oranges', ax=ax, values_format='d')
+    disp.plot(cmap="Oranges", ax=ax, values_format="d")
     plt.title(f"Confusion Matrix - AdaBoost ({province_name})")
     plt.tight_layout()
     plt.savefig(f"results/confusion_matrix_ab_{province_name}.png", dpi=300)
