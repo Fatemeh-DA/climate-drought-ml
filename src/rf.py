@@ -1,8 +1,12 @@
+from pathlib import Path
+
+RESULTS_DIR = Path("results")
+RESULTS_DIR.mkdir(exist_ok=True)
+
 import optuna
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
-from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 from sklearn.ensemble import RandomForestClassifier
 
 from sklearn.metrics import (
@@ -11,30 +15,18 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     confusion_matrix,
-    ConfusionMatrixDisplay,
 )
-from sklearn.model_selection import StratifiedKFold, train_test_split
 
+from training_utils import prepare_train_test_data, save_confusion_matrix
+
+RANDOM_STATE = 42
+CV_FOLDS = 5
+OPTUNA_TRIALS = 50
 
 def train_random_forest_for_province(df, province_name):
     print(f"\n🌲 Training Random Forest for {province_name}")
 
-    X = df.drop(columns=["spi_class"])
-    y = df["spi_class"]
-
-    # Split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=42
-    )
-
-    # Drop non-numeric cols like 'time' if still there
-    drop_cols = ["time", "province", "location"]
-    X_train = X_train.drop(
-        columns=[col for col in drop_cols if col in X_train.columns], errors="ignore"
-    )
-    X_test = X_test.drop(
-        columns=[col for col in drop_cols if col in X_test.columns], errors="ignore"
-    )
+    X_train, X_test, y_train, y_test = prepare_train_test_data(df)
 
     # === Optuna tuning ===
     def objective(trial):
@@ -46,20 +38,20 @@ def train_random_forest_for_province(df, province_name):
             max_features=trial.suggest_categorical("max_features", ["sqrt", "log2"]),
             class_weight="balanced",
             n_jobs=-1,
-            random_state=42,
+            random_state=RANDOM_STATE,
         )
         scores = cross_val_score(
             model,
             X_train,
             y_train,
-            cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=42),
+            cv=StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE),
             scoring="f1_macro",
             n_jobs=-1,
         )
         return np.mean(scores)
 
     study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=50)
+    study.optimize(objective, n_trials=OPTUNA_TRIALS)
     best_params = study.best_params
     print("✅ Best Params:", best_params)
 
@@ -70,12 +62,12 @@ def train_random_forest_for_province(df, province_name):
 
     # === Train best model ===
     model = RandomForestClassifier(
-        **best_params, class_weight="balanced", random_state=42
+        **best_params, class_weight="balanced", random_state=RANDOM_STATE
     )
 
     # === Cross-validation metrics ===
     cv_metrics = []
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     for i, (train_idx, val_idx) in enumerate(cv.split(X_train, y_train), 1):
         model.fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
         y_pred_val = model.predict(X_train.iloc[val_idx])
@@ -122,17 +114,10 @@ def train_random_forest_for_province(df, province_name):
     all_results.to_csv(f"results/rf_{province_name}_results.csv", index=False)
 
     # === Save Confusion Matrix ===
-    cm = confusion_matrix(y_test, y_pred_test, labels=sorted(y.unique()))
-    fig, ax = plt.subplots(figsize=(8, 6))
-    disp = ConfusionMatrixDisplay(cm, display_labels=sorted(y.unique()))
-
-    # Save matrix as text and plot
-    with open(f"results/cm_rf_{province_name}.txt", "w") as f:
-        f.write(f"{cm}")
-    disp.plot(cmap="Greens", ax=ax, values_format="d")
-    plt.title(f"Confusion Matrix - RF ({province_name})")
-    plt.tight_layout()
-    plt.savefig(f"results/confusion_matrix_rf_{province_name}.png", dpi=300)
-    plt.close()
+    labels = sorted(pd.concat([y_train, y_test]).unique())
+    title = f"Confusion Matrix - RF ({province_name})"
+    filename = RESULTS_DIR / f"confusion_matrix_rf_{province_name}.png"
+    cm = confusion_matrix(y_test, y_pred_test, labels=labels)
+    save_confusion_matrix(cm, labels, title, filename)
 
     print(f"📊 Finished: {province_name} ✅")

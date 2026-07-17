@@ -1,6 +1,7 @@
 """
 Training and evaluation utilities for the Decision Tree classifier.
 """
+
 from pathlib import Path
 
 RESULTS_DIR = Path("results")
@@ -9,8 +10,7 @@ RESULTS_DIR.mkdir(exist_ok=True)
 import optuna
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
-from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import (
@@ -19,36 +19,20 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     confusion_matrix,
-    ConfusionMatrixDisplay,
 )
 
+from training_utils import prepare_train_test_data, save_confusion_matrix
+
 RANDOM_STATE = 42
-TEST_SIZE = 0.2
 CV_FOLDS = 5
 OPTUNA_TRIALS = 50
-FIGURE_DPI = 300
 
 
 # === Function to run DT for one province ===
 def train_decision_tree_for_province(df: pd.DataFrame, province_name: str) -> None:
     print(f"\n🌱 Training Decision Tree for {province_name}")
 
-    X = df.drop(columns=["spi_class"])
-    y = df["spi_class"]
-
-    # Split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
-    )
-
-    # Drop non-numeric cols like 'time' if still there
-    drop_cols = ["time", "province", "location"]
-    X_train = X_train.drop(
-        columns=[col for col in drop_cols if col in X_train.columns], errors="ignore"
-    )
-    X_test = X_test.drop(
-        columns=[col for col in drop_cols if col in X_test.columns], errors="ignore"
-    )
+    X_train, X_test, y_train, y_test = prepare_train_test_data(df)
 
     # === Optuna tuning ===
     def objective(trial):
@@ -138,19 +122,10 @@ def train_decision_tree_for_province(df: pd.DataFrame, province_name: str) -> No
     all_results.to_csv(RESULTS_DIR / f"dt_{province_name}_results.csv")
 
     # === Save Confusion Matrix ===
-
-    cm = confusion_matrix(y_test, y_pred_test, labels=sorted(y.unique()))
-    fig, ax = plt.subplots(figsize=(8, 6))
-    disp = ConfusionMatrixDisplay(cm, display_labels=sorted(y.unique()))
-
-
-    with open( RESULTS_DIR / f"cm_{province_name}.txt","w") as f:
-        f.write(str(cm))
-
-    disp.plot(cmap="Blues", ax=ax, values_format="d")
-    plt.title(f"Confusion Matrix - DT ({province_name})")
-    plt.tight_layout()
-    plt.savefig(RESULTS_DIR / f"results/confusion_matrix_dt_{province_name}.png", dpi=FIGURE_DPI)
-    plt.close()
+    labels = sorted(pd.concat([y_train, y_test]).unique())
+    title = f"Confusion Matrix - DT ({province_name})"
+    filename = RESULTS_DIR / f"confusion_matrix_dt_{province_name}.png"
+    cm = confusion_matrix(y_test, y_pred_test, labels=labels)
+    save_confusion_matrix(cm, labels, title, filename)
 
     print(f"📊 Finished: {province_name} ✅")
