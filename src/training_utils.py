@@ -1,16 +1,28 @@
 from pathlib import Path
 
-RESULTS_DIR = Path("results")
-RESULTS_DIR.mkdir(exist_ok=True)
-
 from numpy.typing import NDArray
 from collections.abc import Sequence
 
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.metrics import ConfusionMatrixDisplay
+
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    accuracy_score,
+    f1_score,
+    precision_score,
+    recall_score,
+)
+
 from sklearn.model_selection import train_test_split
 
+RESULTS_DIR = Path("results")
+RESULTS_DIR.mkdir(exist_ok=True)
+NON_FEATURE_COLUMNS = (
+    "time",
+    "province",
+    "location",
+)
 RANDOM_STATE = 42
 TEST_SIZE = 0.2
 FIGURE_DPI = 300
@@ -28,18 +40,21 @@ def prepare_train_test_data(
     )
 
     # Drop non-numeric cols like 'time' if still there
-    drop_cols = ["time", "province", "location"]
     X_train = X_train.drop(
-        columns=[col for col in drop_cols if col in X_train.columns], errors="ignore"
+        columns=[col for col in NON_FEATURE_COLUMNS if col in X_train.columns],
+        errors="ignore",
     )
     X_test = X_test.drop(
-        columns=[col for col in drop_cols if col in X_test.columns], errors="ignore"
+        columns=[col for col in NON_FEATURE_COLUMNS if col in X_test.columns],
+        errors="ignore",
     )
 
     return X_train, X_test, y_train, y_test
 
 
-def save_confusion_matrix(cm: NDArray, labels: Sequence, title: str, filename: Path) -> None:
+def save_confusion_matrix(
+    cm: NDArray, labels: Sequence, title: str, filename: Path
+) -> None:
     """
     Save a confusion matrix as both a text file and an image.
 
@@ -69,3 +84,29 @@ def save_confusion_matrix(cm: NDArray, labels: Sequence, title: str, filename: P
     plt.tight_layout()
     plt.savefig(filename, dpi=FIGURE_DPI)
     plt.close()
+
+
+def compute_test_metrics(
+    y_true: pd.Series,
+    y_pred: NDArray,
+    province_name: str,
+    model_name: str,
+) -> dict:
+    test_metrics = {
+        "province": province_name,
+        "model": model_name,
+        "fold": "test",
+        "type": "test",
+        "accuracy": accuracy_score(y_true, y_pred),
+        "f1_macro": f1_score(y_true, y_pred, average="macro"),
+        "f1_weighted": f1_score(y_true, y_pred, average="weighted"),
+        "precision_macro": precision_score(y_true, y_pred, average="macro"),
+        "recall_macro": recall_score(y_true, y_pred, average="macro"),
+    }
+
+    return test_metrics
+
+
+def save_results(cv_metrics, test_metrics, path):
+    all_results = pd.DataFrame(cv_metrics + [test_metrics])
+    all_results.to_csv(path)

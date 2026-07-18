@@ -1,7 +1,5 @@
 from pathlib import Path
 
-RESULTS_DIR = Path("results")
-RESULTS_DIR.mkdir(exist_ok=True)
 
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.tree import DecisionTreeClassifier  # for base_estimator
@@ -17,11 +15,20 @@ from sklearn.metrics import (
     confusion_matrix,
 )
 
-from training_utils import prepare_train_test_data, save_confusion_matrix
+from training_utils import (
+    prepare_train_test_data,
+    save_confusion_matrix,
+    compute_test_metrics,
+    save_results,
+)
 
+RESULTS_DIR = Path("results")
+RESULTS_DIR.mkdir(exist_ok=True)
+MODEL_NAME = "AdaBoost"
 RANDOM_STATE = 42
 CV_FOLDS = 5
 OPTUNA_TRIALS = 50
+
 
 def train_adaboost_for_province(df, province_name):
     print(f"\n⚡ Training AdaBoost for {province_name}")
@@ -46,7 +53,9 @@ def train_adaboost_for_province(df, province_name):
             model,
             X_train,
             y_train,
-            cv=StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE),
+            cv=StratifiedKFold(
+                n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE
+            ),
             scoring="f1_macro",
             n_jobs=-1,
         )
@@ -108,21 +117,10 @@ def train_adaboost_for_province(df, province_name):
     model.fit(X_train, y_train)
     y_pred_test = model.predict(X_test)
 
-    test_metrics = {
-        "province": province_name,
-        "model": "AdaBoost",
-        "fold": "test",
-        "type": "test",
-        "accuracy": accuracy_score(y_test, y_pred_test),
-        "f1_macro": f1_score(y_test, y_pred_test, average="macro"),
-        "f1_weighted": f1_score(y_test, y_pred_test, average="weighted"),
-        "precision_macro": precision_score(y_test, y_pred_test, average="macro"),
-        "recall_macro": recall_score(y_test, y_pred_test, average="macro"),
-    }
-
-    # Save metrics
-    all_results = pd.DataFrame(cv_metrics + [test_metrics])
-    all_results.to_csv(f"results/ab_{province_name}_results.csv", index=False)
+    test_metrics = compute_test_metrics(y_test, y_pred_test, province_name, MODEL_NAME)
+    save_results(
+        cv_metrics, test_metrics, RESULTS_DIR / f"ab_{province_name}_results.csv"
+    )
 
     # === Save Confusion Matrix ===
     labels = sorted(pd.concat([y_train, y_test]).unique())
