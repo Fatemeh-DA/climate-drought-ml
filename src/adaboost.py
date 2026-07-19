@@ -1,25 +1,19 @@
 from pathlib import Path
 
-
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.tree import DecisionTreeClassifier  # for base_estimator
 from sklearn.model_selection import cross_val_score, StratifiedKFold
 import optuna
 import numpy as np
 import pandas as pd
-from sklearn.metrics import (
-    accuracy_score,
-    f1_score,
-    precision_score,
-    recall_score,
-    confusion_matrix,
-)
+from sklearn.metrics import confusion_matrix
 
 from training_utils import (
     prepare_train_test_data,
     save_confusion_matrix,
     compute_test_metrics,
     save_results,
+    compute_cv_metrics,
 )
 
 RESULTS_DIR = Path("results")
@@ -86,32 +80,7 @@ def train_adaboost_for_province(df, province_name):
     )
 
     # === Cross-validation metrics ===
-    cv_metrics = []
-    cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
-    for i, (train_idx, val_idx) in enumerate(cv.split(X_train, y_train), 1):
-        model.fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
-        y_pred_val = model.predict(X_train.iloc[val_idx])
-        cv_metrics.append(
-            {
-                "province": province_name,
-                "model": "AdaBoost",
-                "fold": i,
-                "type": "cv",
-                "accuracy": accuracy_score(y_train.iloc[val_idx], y_pred_val),
-                "f1_macro": f1_score(
-                    y_train.iloc[val_idx], y_pred_val, average="macro"
-                ),
-                "f1_weighted": f1_score(
-                    y_train.iloc[val_idx], y_pred_val, average="weighted"
-                ),
-                "precision_macro": precision_score(
-                    y_train.iloc[val_idx], y_pred_val, average="macro"
-                ),
-                "recall_macro": recall_score(
-                    y_train.iloc[val_idx], y_pred_val, average="macro"
-                ),
-            }
-        )
+    cv_metrics = compute_cv_metrics(model, MODEL_NAME, X_train, y_train, province_name)
 
     # === Train full model and evaluate on test set ===
     model.fit(X_train, y_train)

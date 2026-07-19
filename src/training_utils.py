@@ -14,7 +14,7 @@ from sklearn.metrics import (
     recall_score,
 )
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, StratifiedKFold
 
 RESULTS_DIR = Path("results")
 RESULTS_DIR.mkdir(exist_ok=True)
@@ -26,6 +26,7 @@ NON_FEATURE_COLUMNS = (
 RANDOM_STATE = 42
 TEST_SIZE = 0.2
 FIGURE_DPI = 300
+CV_FOLDS = 5
 
 
 def prepare_train_test_data(
@@ -92,7 +93,7 @@ def compute_test_metrics(
     province_name: str,
     model_name: str,
 ) -> dict:
-    test_metrics = {
+    return {
         "province": province_name,
         "model": model_name,
         "fold": "test",
@@ -104,9 +105,42 @@ def compute_test_metrics(
         "recall_macro": recall_score(y_true, y_pred, average="macro"),
     }
 
-    return test_metrics
+def save_results(
+    cv_metrics: list[dict],
+    test_metrics: dict,
+    output_path: Path,
+) -> None:
+    results = pd.DataFrame(cv_metrics + [test_metrics])
+    results.to_csv(output_path)
 
 
-def save_results(cv_metrics, test_metrics, path):
-    all_results = pd.DataFrame(cv_metrics + [test_metrics])
-    all_results.to_csv(path)
+def compute_cv_metrics(model, model_name, X_train, y_train, province_name):
+    cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
+    cv_metrics = []
+
+    for i, (train_idx, val_idx) in enumerate(cv.split(X_train, y_train), 1):
+        model.fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
+        y_pred_val = model.predict(X_train.iloc[val_idx])
+        cv_metrics.append(
+            {
+                "province": province_name,
+                "model": model_name,
+                "fold": i,
+                "type": "cv",
+                "accuracy": accuracy_score(y_train.iloc[val_idx], y_pred_val),
+                "f1_macro": f1_score(
+                    y_train.iloc[val_idx], y_pred_val, average="macro"
+                ),
+                "f1_weighted": f1_score(
+                    y_train.iloc[val_idx], y_pred_val, average="weighted"
+                ),
+                "precision_macro": precision_score(
+                    y_train.iloc[val_idx], y_pred_val, average="macro"
+                ),
+                "recall_macro": recall_score(
+                    y_train.iloc[val_idx], y_pred_val, average="macro"
+                ),
+            }
+        )
+
+    return cv_metrics
