@@ -13,7 +13,6 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
 )
-
 from sklearn.model_selection import train_test_split, StratifiedKFold
 
 RESULTS_DIR = Path("results")
@@ -104,6 +103,7 @@ def compute_test_metrics(
         "precision_macro": precision_score(y_true, y_pred, average="macro"),
         "recall_macro": recall_score(y_true, y_pred, average="macro"),
     }
+
 
 def save_results(
     cv_metrics: list[dict],

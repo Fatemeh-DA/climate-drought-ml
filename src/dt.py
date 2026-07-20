@@ -7,8 +7,8 @@ from pathlib import Path
 import optuna
 import pandas as pd
 import numpy as np
-from sklearn.model_selection import cross_val_score, StratifiedKFold
 
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import confusion_matrix
 
@@ -29,37 +29,43 @@ CV_FOLDS = 5
 OPTUNA_TRIALS = 50
 
 
+# === Optuna tuning ===
+def _objective(
+    trial: optuna.Trial,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+) -> float:
+    model = DecisionTreeClassifier(
+        criterion=trial.suggest_categorical("criterion", ["gini", "entropy"]),
+        max_depth=trial.suggest_int("max_depth", 3, 30),
+        min_samples_split=trial.suggest_int("min_samples_split", 2, 10),
+        min_samples_leaf=trial.suggest_int("min_samples_leaf", 1, 5),
+        class_weight="balanced",
+        random_state=RANDOM_STATE,
+    )
+    scores = cross_val_score(
+        model,
+        X_train,
+        y_train,
+        cv=StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE),
+        scoring="f1_macro",
+        n_jobs=-1,
+    )
+
+    return np.mean(scores)
+
+
 # === Function to run DT for one province ===
 def train_decision_tree_for_province(df: pd.DataFrame, province_name: str) -> None:
     print(f"\n🌱 Training Decision Tree for {province_name}")
 
     X_train, X_test, y_train, y_test = prepare_train_test_data(df)
 
-    # === Optuna tuning ===
-    def objective(trial):
-        model = DecisionTreeClassifier(
-            criterion=trial.suggest_categorical("criterion", ["gini", "entropy"]),
-            max_depth=trial.suggest_int("max_depth", 3, 30),
-            min_samples_split=trial.suggest_int("min_samples_split", 2, 10),
-            min_samples_leaf=trial.suggest_int("min_samples_leaf", 1, 5),
-            class_weight="balanced",
-            random_state=RANDOM_STATE,
-        )
-        scores = cross_val_score(
-            model,
-            X_train,
-            y_train,
-            cv=StratifiedKFold(
-                n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE
-            ),
-            scoring="f1_macro",
-            n_jobs=-1,
-        )
-
-        return np.mean(scores)
-
     study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=OPTUNA_TRIALS)
+    study.optimize(
+        lambda trial: _objective(trial, X_train, y_train),
+        n_trials=OPTUNA_TRIALS,
+    )
     best_params = study.best_params
     print("✅ Best Params:", best_params)
 
