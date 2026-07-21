@@ -1,36 +1,38 @@
-from pathlib import Path
-
-import optuna
 import numpy as np
+import optuna
 import pandas as pd
 
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.tree import DecisionTreeClassifier  # for base_estimator
-from sklearn.model_selection import cross_val_score, StratifiedKFold
-from sklearn.metrics import confusion_matrix
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 
 from training_utils import (
-    prepare_train_test_data,
-    save_confusion_matrix,
     compute_test_metrics,
-    save_results,
+    prepare_train_test_data,
+    save_best_params,
     compute_cv_metrics,
+    save_confusion_matrix,
+    save_results,
 )
 
-RESULTS_DIR = Path("results")
-RESULTS_DIR.mkdir(exist_ok=True)
 MODEL_NAME = "AdaBoost"
+MODEL_ABBR = "AdaBoost"  # Used in figure titles
+MODEL_FILE_PREFIX = "ab"  # Used in filenames
+
 RANDOM_STATE = 42
 CV_FOLDS = 5
 OPTUNA_TRIALS = 50
 
 
-# === Optuna tuning ===
+# Optuna tuning
 def _objective(
     trial: optuna.Trial,
     X_train: pd.DataFrame,
     y_train: pd.Series,
 ) -> float:
+    """
+    Objective function for Optuna hyperparameter optimization.
+    """
     base_est = DecisionTreeClassifier(
         max_depth=trial.suggest_int("max_depth", 2, 10),
         criterion=trial.suggest_categorical("criterion", ["gini", "entropy"]),
@@ -54,8 +56,12 @@ def _objective(
     return np.mean(scores)
 
 
-def train_adaboost_for_province(df, province_name):
-    print(f"\n⚡ Training AdaBoost for {province_name}")
+def train_adaboost_for_province(df: pd.DataFrame, province_name: str) -> None:
+    """
+    Train, tune, and evaluate a AdaBoost classifier
+    for a single province.
+    """
+    print(f"\n[{MODEL_NAME}] Training {province_name}...")
 
     X_train, X_test, y_train, y_test = prepare_train_test_data(df)
 
@@ -66,14 +72,11 @@ def train_adaboost_for_province(df, province_name):
     )
 
     best_params = study.best_params
-    print("✅ Best Params:", best_params)
 
     # Save best parameters
-    pd.DataFrame([best_params]).to_csv(
-        f"results/ab_{province_name}_best_params.csv", index=False
-    )
+    save_best_params(best_params, province_name, MODEL_FILE_PREFIX)
 
-    # === Rebuild best model ===
+    # Rebuild best model
     best_base_est = DecisionTreeClassifier(
         max_depth=best_params["max_depth"],
         criterion=best_params["criterion"],
@@ -87,23 +90,19 @@ def train_adaboost_for_province(df, province_name):
         random_state=RANDOM_STATE,
     )
 
-    # === Cross-validation metrics ===
+    # Cross-validation metrics
     cv_metrics = compute_cv_metrics(model, MODEL_NAME, X_train, y_train, province_name)
 
-    # === Train full model and evaluate on test set ===
+    # Train the final model
     model.fit(X_train, y_train)
     y_pred_test = model.predict(X_test)
 
     test_metrics = compute_test_metrics(y_test, y_pred_test, province_name, MODEL_NAME)
-    save_results(
-        cv_metrics, test_metrics, RESULTS_DIR / f"ab_{province_name}_results.csv"
+    save_results(cv_metrics, test_metrics, MODEL_FILE_PREFIX, province_name)
+
+    # Save Confusion Matrix
+    save_confusion_matrix(
+        y_test, y_pred_test, MODEL_ABBR, MODEL_FILE_PREFIX, province_name
     )
 
-    # === Save Confusion Matrix ===
-    labels = sorted(pd.concat([y_train, y_test]).unique())
-    title = f"Confusion Matrix - AdaBoost ({province_name})"
-    filename = RESULTS_DIR / f"confusion_matrix_ab_{province_name}.png"
-    cm = confusion_matrix(y_test, y_pred_test, labels=labels)
-    save_confusion_matrix(cm, labels, title, filename)
-
-    print(f"📊 Finished: {province_name} ✅")
+    print(f"Finished training {MODEL_NAME} for {province_name}.")

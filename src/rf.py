@@ -1,24 +1,22 @@
-from pathlib import Path
-
+import numpy as np
 import optuna
 import pandas as pd
-import numpy as np
 
-from sklearn.model_selection import cross_val_score, StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import confusion_matrix
 
 from training_utils import (
-    prepare_train_test_data,
-    save_confusion_matrix,
     compute_test_metrics,
-    save_results,
+    prepare_train_test_data,
+    save_best_params,
     compute_cv_metrics,
+    save_confusion_matrix,
+    save_results,
 )
 
-RESULTS_DIR = Path("results")
-RESULTS_DIR.mkdir(exist_ok=True)
 MODEL_NAME = "RandomForest"
+MODEL_ABBR = "RF"  # Used in figure titles
+MODEL_FILE_PREFIX = "rf"  # Used in filenames
 RANDOM_STATE = 42
 CV_FOLDS = 5
 OPTUNA_TRIALS = 50
@@ -29,6 +27,9 @@ def _objective(
     X_train: pd.DataFrame,
     y_train: pd.Series,
 ) -> float:
+    """
+    Objective function for Optuna hyperparameter optimization.
+    """
     model = RandomForestClassifier(
         n_estimators=trial.suggest_int("n_estimators", 100, 300, step=50),
         max_depth=trial.suggest_int("max_depth", 10, 40, step=5),
@@ -55,7 +56,11 @@ def train_random_forest_for_province(
     df: pd.DataFrame,
     province_name: str,
 ) -> None:
-    print(f"\n🌲 Training Random Forest for {province_name}")
+    """
+    Train, tune, and evaluate a Random Forest classifier
+    for a single province.
+    """
+    print(f"\n[{MODEL_NAME}] Training {province_name}...")
 
     X_train, X_test, y_train, y_test = prepare_train_test_data(df)
 
@@ -66,35 +71,28 @@ def train_random_forest_for_province(
     )
 
     best_params = study.best_params
-    print("✅ Best Params:", best_params)
 
     # Save params
-    pd.DataFrame([best_params]).to_csv(
-        f"results/rf_{province_name}_best_params.csv", index=False
-    )
+    save_best_params(best_params, province_name, MODEL_FILE_PREFIX)
 
-    # === Train best model ===
+    # Train best model
     model = RandomForestClassifier(
         **best_params, class_weight="balanced", random_state=RANDOM_STATE
     )
 
-    # === Cross-validation metrics ===
+    # Cross-validation metrics
     cv_metrics = compute_cv_metrics(model, MODEL_NAME, X_train, y_train, province_name)
 
-    # === Train full model and evaluate on test set ===
+    # Train the final model
     model.fit(X_train, y_train)
     y_pred_test = model.predict(X_test)
 
     test_metrics = compute_test_metrics(y_test, y_pred_test, province_name, MODEL_NAME)
-    save_results(
-        cv_metrics, test_metrics, RESULTS_DIR / f"rf_{province_name}_results.csv"
+    save_results(cv_metrics, test_metrics, MODEL_FILE_PREFIX, province_name)
+
+    # Save Confusion Matrix
+    save_confusion_matrix(
+        y_test, y_pred_test, MODEL_ABBR, MODEL_FILE_PREFIX, province_name
     )
 
-    # === Save Confusion Matrix ===
-    labels = sorted(pd.concat([y_train, y_test]).unique())
-    title = f"Confusion Matrix - RF ({province_name})"
-    filename = RESULTS_DIR / f"confusion_matrix_rf_{province_name}.png"
-    cm = confusion_matrix(y_test, y_pred_test, labels=labels)
-    save_confusion_matrix(cm, labels, title, filename)
-
-    print(f"📊 Finished: {province_name} ✅")
+    print(f"Finished training {MODEL_NAME} for {province_name}.")

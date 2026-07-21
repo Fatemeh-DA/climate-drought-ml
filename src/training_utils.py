@@ -1,19 +1,19 @@
 from pathlib import Path
 
-from numpy.typing import NDArray
-from collections.abc import Sequence
-
 import matplotlib.pyplot as plt
 import pandas as pd
+from numpy.typing import NDArray
 
+from sklearn.base import ClassifierMixin
 from sklearn.metrics import (
-    ConfusionMatrixDisplay,
     accuracy_score,
+    confusion_matrix,
+    ConfusionMatrixDisplay,
     f1_score,
     precision_score,
     recall_score,
 )
-from sklearn.model_selection import train_test_split, StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, train_test_split
 
 RESULTS_DIR = Path("results")
 RESULTS_DIR.mkdir(exist_ok=True)
@@ -31,6 +31,20 @@ CV_FOLDS = 5
 def prepare_train_test_data(
     df: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    """
+    Split the dataset into training and testing sets and remove
+    non-feature columns from the predictors.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Dataset containing predictors and the target column.
+
+    Returns
+    -------
+    tuple
+        X_train, X_test, y_train, y_test.
+    """
     X = df.drop(columns=["spi_class"])
     y = df["spi_class"]
 
@@ -53,28 +67,37 @@ def prepare_train_test_data(
 
 
 def save_confusion_matrix(
-    cm: NDArray, labels: Sequence, title: str, filename: Path
+    y_true: pd.Series,
+    y_pred: pd.Series | NDArray,
+    model_abbr: str,
+    model_prefix: str,
+    province_name: str,
 ) -> None:
     """
-    Save a confusion matrix as both a text file and an image.
+    Generate and save the confusion matrix as both an image and a text file.
 
     Parameters
     ----------
-    cm : np.ndarray
-        Confusion matrix.
+    y_true : pd.Series
+        Ground-truth class labels.
 
-    labels : sequence
-        Class labels displayed on the axes.
+    y_pred : pd.Series or NDArray
+        Predicted class labels.
 
-    title : str
-        Figure title.
+    model_abbr : str
+        Model abbreviation used in the figure title.
 
-    filename : Path
-        Output path for the image.
+    model_prefix : str
+        Model prefix used in the output filename.
 
+    province_name : str
+        Name of the province.
     """
+    cm = confusion_matrix(y_true, y_pred)
+    title = f"Confusion Matrix - {model_abbr} ({province_name})"
+    filename = RESULTS_DIR / f"confusion_matrix_{model_prefix}_{province_name}.png"
     fig, ax = plt.subplots(figsize=(8, 6))
-    disp = ConfusionMatrixDisplay(cm, display_labels=sorted(labels))
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
 
     with open(RESULTS_DIR / f"{title}.txt", "w") as f:
         f.write(str(cm))
@@ -91,7 +114,15 @@ def compute_test_metrics(
     y_pred: NDArray,
     province_name: str,
     model_name: str,
-) -> dict:
+) -> dict[str, str | float]:
+    """
+    Compute classification metrics on the held-out test set.
+
+    Returns
+    -------
+    dict
+        Dictionary containing accuracy, precision, recall, and F1 scores.
+    """
     return {
         "province": province_name,
         "model": model_name,
@@ -106,15 +137,42 @@ def compute_test_metrics(
 
 
 def save_results(
-    cv_metrics: list[dict],
-    test_metrics: dict,
-    output_path: Path,
+    cv_metrics: list[dict], test_metrics: dict, model_prefix: str, province_name: str
 ) -> None:
+    """
+    Save cross-validation and test metrics to a CSV file.
+
+    Parameters
+    ----------
+    cv_metrics : list[dict]
+        Performance metrics for each cross-validation fold.
+
+    test_metrics : dict
+        Performance metrics on the test set.
+
+    model_prefix : str
+        Model prefix used in the output filename.
+
+    province_name : str
+        Name of the province.
+    """
     results = pd.DataFrame(cv_metrics + [test_metrics])
-    results.to_csv(output_path)
+    results.to_csv(
+        RESULTS_DIR / f"{model_prefix}_{province_name}_results.csv", index=False
+    )
 
 
-def compute_cv_metrics(model, model_name, X_train, y_train, province_name):
+def compute_cv_metrics(
+    model: ClassifierMixin,
+    model_name: str,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    province_name: str,
+) -> list[dict]:
+    """
+    Evaluate a model using stratified cross-validation and return
+    performance metrics for each fold.
+    """
     cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     cv_metrics = []
 
@@ -144,3 +202,28 @@ def compute_cv_metrics(model, model_name, X_train, y_train, province_name):
         )
 
     return cv_metrics
+
+
+def save_best_params(
+    best_params: dict,
+    province_name: str,
+    model_prefix: str,
+) -> None:
+    """
+    Save the best Optuna hyperparameters to a CSV file.
+
+    Parameters
+    ----------
+    best_params : dict
+        Best hyperparameters returned by Optuna.
+
+    province_name : str
+        Name of the province.
+
+    model_prefix : str
+        Model prefix used in the output filename.
+    """
+
+    pd.DataFrame([best_params]).to_csv(
+        RESULTS_DIR / f"{model_prefix}_{province_name}_best_params.csv", index=False
+    )
