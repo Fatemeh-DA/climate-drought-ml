@@ -33,6 +33,7 @@ class TransformerClassifier(nn.Module):
     """
     Transformer-based classifier for sequence classification tasks.
     """
+
     def __init__(
         self, input_dim, d_model, num_classes, nhead=4, num_layers=2, dropout=0.1
     ):
@@ -194,7 +195,7 @@ def _objective(
     """
     Objective function for Optuna hyperparameter optimization.
     """
-    
+
     d_model = trial.suggest_categorical("d_model", [32, 64, 128])
     nhead = trial.suggest_categorical("nhead", [2, 4, 8])
     num_layers = trial.suggest_int("num_layers", 1, 3)

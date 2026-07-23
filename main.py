@@ -1,12 +1,23 @@
-# %% Imports
+"""
+Run the complete drought classification pipeline.
+
+This script loads and preprocesses climate and climate index data,
+generates features for machine learning models, trains and evaluates
+all classifiers for each province, and saves the resulting metrics,
+confusion matrices, and optimized hyperparameters.
+"""
+
 import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
 
 from src.preprocess import (
-    load_climate_data, load_province_geometries, filter_by_province,
-    create_col_name, transform_index_df, merge_indices_to_climate
+    generate_monthly_column_names,
+    filter_by_province,
+    load_climate_data,
+    load_province_geometries,
+    merge_indices_to_climate,
+    transform_index_df,
 )
+
 from src.spi import calculate_spi, classify_spi
 from src.feature_engineering import generate_features_for_tree_models
 from src.prepare_training_data import prepare_transformer_inputs
@@ -15,120 +26,125 @@ from src.rf import train_random_forest_for_province
 from src.adaboost import train_adaboost_for_province
 from src.transformer_model import train_transformer_for_province
 
-# %% Load and preprocess climate data
-df = load_climate_data('data/monthly_data.nc')
-province_indices = {'Gilan': 3, 'Golestan': 9, 'Mazandaran': 15}
-provinces = load_province_geometries('data/ir.shp', province_indices)
+PROVINCES = {
+    "Gilan": 3,
+    "Golestan": 9,
+    "Mazandaran": 15,
+}
 
-gilan_df = filter_by_province(df, provinces['Gilan'])
-golestan_df = filter_by_province(df, provinces['Golestan'])
-mazandaran_df = filter_by_province(df, provinces['Mazandaran'])
+FEATURE_COLUMNS = [
+    "u10",
+    "v10",
+    "si10",
+    "d2m",
+    "t2m",
+    "msl",
+    "nao",
+    "soi",
+    "oni",
+]
 
-gilan = calculate_spi(gilan_df)
-golestan = calculate_spi(golestan_df)
-mazandaran = calculate_spi(mazandaran_df)
+SEQUENCE_WINDOW = 12
+TEST_RATIO = 0.2
+NORMALIZE = True
 
-gilan['spi_class'] = gilan['spi'].apply(classify_spi)
-golestan['spi_class'] = golestan['spi'].apply(classify_spi)
-mazandaran['spi_class'] = mazandaran['spi'].apply(classify_spi)
-
-# %% Load and transform climate indices
-nao = pd.read_csv('data/NAO.csv', header=None, skiprows=1)
-soi = pd.read_csv('data/SOI.csv', header=None)
-oni = pd.read_csv('data/ONI.csv', header=None, skiprows=1)
-
-nao.columns = create_col_name('nao')
-soi.columns = create_col_name('soi')
-oni.columns = create_col_name('oni')
-
-nao_t = transform_index_df(nao, 'nao')
-soi_t = transform_index_df(soi, 'soi')
-oni_t = transform_index_df(oni, 'oni')
-
-gilan_final = merge_indices_to_climate(gilan, nao_t, soi_t, oni_t)
-golestan_final = merge_indices_to_climate(golestan, nao_t, soi_t, oni_t)
-mazandaran_final = merge_indices_to_climate(mazandaran, nao_t, soi_t, oni_t)
-
-# %% Feature engineering
-gilan_ready = generate_features_for_tree_models(gilan_final, label_func=classify_spi, label_name='spi_class')
-golestan_ready = generate_features_for_tree_models(golestan_final, label_func=classify_spi, label_name='spi_class')
-mazandaran_ready = generate_features_for_tree_models(mazandaran_final, label_func=classify_spi, label_name='spi_class')
-
-# %% Decision Tree
-train_decision_tree_for_province(gilan_ready, "Gilan")
-train_decision_tree_for_province(golestan_ready, "Golestan")
-train_decision_tree_for_province(mazandaran_ready, "Mazandaran")
-
-# %% Random Forest
-train_random_forest_for_province(gilan_ready, "Gilan")
-train_random_forest_for_province(golestan_ready, "Golestan")
-train_random_forest_for_province(mazandaran_ready, "Mazandaran")
-
-# %% Transformer - Gilan
-gilan_final.dropna(inplace=True)
-feature_cols = ['u10', 'v10', 'si10', 'd2m', 't2m', 'msl', 'nao', 'soi', 'oni']
-
-X_train, X_test, y_train, y_test = prepare_transformer_inputs(
-    df=gilan_final,
-    feature_cols=feature_cols,
-    label_col='spi_class',
-    sequence_window=12,
-    test_ratio=0.2,
-    normalize=True
+TREE_MODELS = (
+    train_decision_tree_for_province,
+    train_random_forest_for_province,
+    train_adaboost_for_province,
 )
 
-train_transformer_for_province(
-    name="Gilan",
-    X_seq=X_train,
-    y_seq=y_train,
-    X_test=X_test,
-    y_test=y_test,
-    n_trials=30
-)
 
-# %% Transformer - Golestan
-golestan_final.dropna(inplace=True)
+def train_transformer_pipeline(
+    df: pd.DataFrame,
+    province_name: str,
+) -> None:
+    """
+    Prepare sequential training data and train the Transformer model
+    for a single province.
 
-X_train, X_test, y_train, y_test = prepare_transformer_inputs(
-    df=golestan_final,
-    feature_cols=feature_cols,
-    label_col='spi_class',
-    sequence_window=12,
-    test_ratio=0.2,
-    normalize=True
-)
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Province dataset containing climate variables and target labels.
 
-train_transformer_for_province(
-    name="Golestan",
-    X_seq=X_train,
-    y_seq=y_train,
-    X_test=X_test,
-    y_test=y_test,
-    n_trials=30
-)
+    province_name : str
+        Name of the province.
+    """
 
-# %% Transformer - Mazandaran
-mazandaran_final.dropna(inplace=True)
+    df = df.dropna().copy()
 
-X_train, X_test, y_train, y_test = prepare_transformer_inputs(
-    df=mazandaran_final,
-    feature_cols=feature_cols,
-    label_col='spi_class',
-    sequence_window=12,
-    test_ratio=0.2,
-    normalize=True
-)
+    X_train, X_test, y_train, y_test = prepare_transformer_inputs(
+        df=df,
+        feature_cols=FEATURE_COLUMNS,
+        label_col="spi_class",
+        sequence_window=SEQUENCE_WINDOW,
+        test_ratio=TEST_RATIO,
+        normalize=NORMALIZE,
+    )
 
-train_transformer_for_province(
-    name="Mazandaran",
-    X_seq=X_train,
-    y_seq=y_train,
-    X_test=X_test,
-    y_test=y_test,
-    n_trials=30
-)
+    train_transformer_for_province(
+        province_name=province_name,
+        X_seq=X_train,
+        y_seq=y_train,
+        X_test=X_test,
+        y_test=y_test,
+    )
 
-# %% AdaBoost
-train_adaboost_for_province(gilan_ready, "Gilan")
-train_adaboost_for_province(golestan_ready, "Golestan")
-train_adaboost_for_province(mazandaran_ready, "Mazandaran")
+
+def main():
+    """
+    Execute the complete training pipeline for all provinces and models.
+    """
+    # Load and preprocess climate data
+    df = load_climate_data("data/monthly_data.nc")
+    provinces = load_province_geometries("data/ir.shp", PROVINCES)
+
+    province_data = {}
+
+    for province in PROVINCES:
+        province_df = filter_by_province(df, provinces[province])
+        province_df = calculate_spi(province_df)
+        province_df["spi_class"] = province_df["spi"].apply(classify_spi)
+
+        province_data[province] = province_df
+
+    # Load and transform climate indices
+    nao = pd.read_csv("data/NAO.csv", header=None, skiprows=1)
+    soi = pd.read_csv("data/SOI.csv", header=None)
+    oni = pd.read_csv("data/ONI.csv", header=None, skiprows=1)
+
+    nao.columns = generate_monthly_column_names("nao")
+    soi.columns = generate_monthly_column_names("soi")
+    oni.columns = generate_monthly_column_names("oni")
+
+    nao_t = transform_index_df(nao, "nao")
+    soi_t = transform_index_df(soi, "soi")
+    oni_t = transform_index_df(oni, "oni")
+
+    for province, province_df in province_data.items():
+        province_data[province] = merge_indices_to_climate(
+            province_df,
+            nao_t,
+            soi_t,
+            oni_t,
+        )
+
+    # Generate engineered features for tree-based models
+    tree_data = {}
+
+    for province, df in province_data.items():
+        tree_data[province] = generate_features_for_tree_models(df)
+
+    # Train tree-based models
+    for trainer in TREE_MODELS:
+        for province, df in tree_data.items():
+            trainer(df, province)
+
+    # Train Transformer model
+    for province, df in province_data.items():
+        train_transformer_pipeline(df, province)
+
+
+if __name__ == "__main__":
+    main()
