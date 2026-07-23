@@ -1,3 +1,8 @@
+"""
+Shared utility functions for data preparation, model evaluation,
+performance metric computation, and saving training results.
+"""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -48,12 +53,12 @@ def prepare_train_test_data(
     X = df.drop(columns=["spi_class"])
     y = df["spi_class"]
 
-    # Split
+    # Split into training and testing sets
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
     )
 
-    # Drop non-numeric cols like 'time' if still there
+    # Remove non-feature columns if present
     X_train = X_train.drop(
         columns=[col for col in NON_FEATURE_COLUMNS if col in X_train.columns],
         errors="ignore",
@@ -96,7 +101,7 @@ def save_confusion_matrix(
     cm = confusion_matrix(y_true, y_pred)
     title = f"Confusion Matrix - {model_abbr} ({province_name})"
     filename = RESULTS_DIR / f"confusion_matrix_{model_prefix}_{province_name}.png"
-    fig, ax = plt.subplots(figsize=(8, 6))
+    _, ax = plt.subplots(figsize=(8, 6))
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
 
     with open(RESULTS_DIR / f"{title}.txt", "w") as f:
@@ -109,25 +114,47 @@ def save_confusion_matrix(
     plt.close()
 
 
-def compute_test_metrics(
+def compute_metrics(
     y_true: pd.Series,
-    y_pred: NDArray,
+    y_pred: pd.Series | NDArray,
     province_name: str,
     model_name: str,
-) -> dict[str, str | float]:
+    fold: int | str,
+    evaluation_type: str,
+) -> dict:
     """
-    Compute classification metrics on the held-out test set.
+    Compute classification metrics for a single evaluation.
+
+    Parameters
+    ----------
+    y_true : pd.Series
+        Ground-truth class labels.
+
+    y_pred : pd.Series or NDArray
+        Predicted class labels.
+
+    province_name : str
+        Name of the province.
+
+    model_name : str
+        Name of the model.
+
+    fold : int or str
+        Cross-validation fold number or "test".
+
+    evaluation_type : str
+        Evaluation type (e.g., "cv" or "test").
 
     Returns
     -------
     dict
-        Dictionary containing accuracy, precision, recall, and F1 scores.
+        Dictionary containing the computed performance metrics.
     """
     return {
         "province": province_name,
         "model": model_name,
-        "fold": "test",
-        "type": "test",
+        "fold": fold,
+        "type": evaluation_type,
         "accuracy": accuracy_score(y_true, y_pred),
         "f1_macro": f1_score(y_true, y_pred, average="macro"),
         "f1_weighted": f1_score(y_true, y_pred, average="weighted"),
@@ -170,8 +197,29 @@ def compute_cv_metrics(
     province_name: str,
 ) -> list[dict]:
     """
-    Evaluate a model using stratified cross-validation and return
-    performance metrics for each fold.
+    Evaluate a classifier using stratified cross-validation.
+
+    Parameters
+    ----------
+    model : ClassifierMixin
+        Scikit-learn classifier to evaluate.
+
+    model_name : str
+        Name of the model.
+
+    X_train : pd.DataFrame
+        Training features.
+
+    y_train : pd.Series
+        Training labels.
+
+    province_name : str
+        Name of the province.
+
+    Returns
+    -------
+    list[dict]
+        Performance metrics for each cross-validation fold.
     """
     cv = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     cv_metrics = []
@@ -180,25 +228,14 @@ def compute_cv_metrics(
         model.fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
         y_pred_val = model.predict(X_train.iloc[val_idx])
         cv_metrics.append(
-            {
-                "province": province_name,
-                "model": model_name,
-                "fold": i,
-                "type": "cv",
-                "accuracy": accuracy_score(y_train.iloc[val_idx], y_pred_val),
-                "f1_macro": f1_score(
-                    y_train.iloc[val_idx], y_pred_val, average="macro"
-                ),
-                "f1_weighted": f1_score(
-                    y_train.iloc[val_idx], y_pred_val, average="weighted"
-                ),
-                "precision_macro": precision_score(
-                    y_train.iloc[val_idx], y_pred_val, average="macro"
-                ),
-                "recall_macro": recall_score(
-                    y_train.iloc[val_idx], y_pred_val, average="macro"
-                ),
-            }
+            compute_metrics(
+                y_train.iloc[val_idx],
+                y_pred_val,
+                province_name,
+                model_name,
+                fold=i,
+                evaluation_type="cv",
+            )
         )
 
     return cv_metrics

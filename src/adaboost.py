@@ -1,3 +1,7 @@
+"""
+Training and evaluation utilities for the AdaBoost classifier.
+"""
+
 import numpy as np
 import optuna
 import pandas as pd
@@ -7,10 +11,10 @@ from sklearn.tree import DecisionTreeClassifier  # for base_estimator
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 
 from training_utils import (
-    compute_test_metrics,
+    compute_cv_metrics,
+    compute_metrics,
     prepare_train_test_data,
     save_best_params,
-    compute_cv_metrics,
     save_confusion_matrix,
     save_results,
 )
@@ -58,7 +62,7 @@ def _objective(
 
 def train_adaboost_for_province(df: pd.DataFrame, province_name: str) -> None:
     """
-    Train, tune, and evaluate a AdaBoost classifier
+    Train, tune, and evaluate an AdaBoost classifier
     for a single province.
     """
     print(f"\n[{MODEL_NAME}] Training {province_name}...")
@@ -77,14 +81,14 @@ def train_adaboost_for_province(df: pd.DataFrame, province_name: str) -> None:
     save_best_params(best_params, province_name, MODEL_FILE_PREFIX)
 
     # Rebuild best model
-    best_base_est = DecisionTreeClassifier(
+    best_base_estimator = DecisionTreeClassifier(
         max_depth=best_params["max_depth"],
         criterion=best_params["criterion"],
         class_weight="balanced",
         random_state=RANDOM_STATE,
     )
     model = AdaBoostClassifier(
-        estimator=best_base_est,
+        estimator=best_base_estimator,
         n_estimators=best_params["n_estimators"],
         learning_rate=best_params["learning_rate"],
         random_state=RANDOM_STATE,
@@ -97,10 +101,17 @@ def train_adaboost_for_province(df: pd.DataFrame, province_name: str) -> None:
     model.fit(X_train, y_train)
     y_pred_test = model.predict(X_test)
 
-    test_metrics = compute_test_metrics(y_test, y_pred_test, province_name, MODEL_NAME)
+    test_metrics = compute_metrics(
+        y_test,
+        y_pred_test,
+        province_name,
+        MODEL_NAME,
+        fold="test",
+        evaluation_type="test",
+    )
     save_results(cv_metrics, test_metrics, MODEL_FILE_PREFIX, province_name)
 
-    # Save Confusion Matrix
+    # Save confusion matrix
     save_confusion_matrix(
         y_test, y_pred_test, MODEL_ABBR, MODEL_FILE_PREFIX, province_name
     )

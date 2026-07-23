@@ -10,10 +10,10 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.tree import DecisionTreeClassifier
 
 from training_utils import (
-    compute_test_metrics,
+    compute_cv_metrics,
+    compute_metrics,
     prepare_train_test_data,
     save_best_params,
-    compute_cv_metrics,
     save_confusion_matrix,
     save_results,
 )
@@ -86,10 +86,17 @@ def train_decision_tree_for_province(df: pd.DataFrame, province_name: str) -> No
     model.fit(X_train, y_train)
     y_pred_test = model.predict(X_test)
 
-    test_metrics = compute_test_metrics(y_test, y_pred_test, province_name, MODEL_NAME)
+    test_metrics = compute_metrics(
+        y_test,
+        y_pred_test,
+        province_name,
+        MODEL_NAME,
+        fold="test",
+        evaluation_type="test",
+    )
     save_results(cv_metrics, test_metrics, MODEL_FILE_PREFIX, province_name)
 
-    # Save Confusion Matrix
+    # Save confusion matrix
     save_confusion_matrix(
         y_test, y_pred_test, MODEL_ABBR, MODEL_FILE_PREFIX, province_name
     )

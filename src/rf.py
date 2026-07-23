@@ -1,15 +1,19 @@
+"""
+Training and evaluation utilities for the Random Forest classifier.
+"""
+
 import numpy as np
 import optuna
 import pandas as pd
 
-from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 
 from training_utils import (
-    compute_test_metrics,
+    compute_cv_metrics,
+    compute_metrics,
     prepare_train_test_data,
     save_best_params,
-    compute_cv_metrics,
     save_confusion_matrix,
     save_results,
 )
@@ -72,25 +76,32 @@ def train_random_forest_for_province(
 
     best_params = study.best_params
 
-    # Save params
+    # Save best hyperparameters
     save_best_params(best_params, province_name, MODEL_FILE_PREFIX)
 
-    # Train best model
+    # Train the best model
     model = RandomForestClassifier(
         **best_params, class_weight="balanced", random_state=RANDOM_STATE
     )
 
-    # Cross-validation metrics
+    # Cross-validation
     cv_metrics = compute_cv_metrics(model, MODEL_NAME, X_train, y_train, province_name)
 
     # Train the final model
     model.fit(X_train, y_train)
     y_pred_test = model.predict(X_test)
 
-    test_metrics = compute_test_metrics(y_test, y_pred_test, province_name, MODEL_NAME)
+    test_metrics = compute_metrics(
+        y_test,
+        y_pred_test,
+        province_name,
+        MODEL_NAME,
+        fold="test",
+        evaluation_type="test",
+    )
     save_results(cv_metrics, test_metrics, MODEL_FILE_PREFIX, province_name)
 
-    # Save Confusion Matrix
+    # Save confusion matrix
     save_confusion_matrix(
         y_test, y_pred_test, MODEL_ABBR, MODEL_FILE_PREFIX, province_name
     )
