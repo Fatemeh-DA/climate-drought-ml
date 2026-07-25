@@ -80,7 +80,9 @@ def calculate_spi(
     """
     df = df.copy()
 
-    df["spi"] = df.groupby(group_cols)[value_col].transform(calculate_spi_for_series)
+    df["spi"] = df.groupby(list(group_cols))[value_col].transform(
+        calculate_spi_for_series
+    )
 
     return df
 
