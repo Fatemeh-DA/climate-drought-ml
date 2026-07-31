@@ -103,10 +103,6 @@ Hyperparameters are optimized using Bayesian optimization through **Optuna**.
 ├── results/
 ├── all_model_results.csv
 ├── t_test_all_model_pairs.csv
-├── confusion_matrices_spi_Gilan.png
-├── confusion_matrices_spi_Golestan.png
-├── confusion_matrices_spi_Mazandaran.png
-├── radar_test_all_provinces.png
 │
 ├── src/
 │   ├── preprocess.py
