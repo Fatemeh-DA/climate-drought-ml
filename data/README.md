@@ -2,7 +2,7 @@
 
 The datasets used in this study are publicly available and therefore are **not redistributed** with this repository.
 
-Before running the pipeline, download the datasets described below and place them directly in this `data/` directory.
+Before running the project, download the datasets described below and place them directly in this `data/` directory.
 
 After downloading, the directory should look similar to
 
@@ -30,6 +30,7 @@ Use the following settings:
 
 | Setting | Value |
 |---------|-------|
+| Time period |1940–2024|
 | Dataset | ERA5 Monthly Averaged Reanalysis |
 | Format | NetCDF |
 | Region | North: 39°, West: 49°, South: 36°, East: 57° |
@@ -64,7 +65,7 @@ Download the monthly climate indices from NOAA.
 | SOI | https://www.cpc.ncep.noaa.gov/data/indices/soi |
 | ONI | https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ensostuff/ONI_v5.php |
 
-Rename the downloaded files to
+Save the downloaded files as
 
 - `NAO.csv`
 - `SOI.csv`
@@ -74,14 +75,12 @@ Rename the downloaded files to
 ---
 
 ## Administrative Boundary
+Download an administrative boundary shapefile for Iran from a public GIS source (e.g., GADM or Natural Earth).
 
-Place the Iran administrative boundary shapefile in this directory.
-
-Save it as `ir.shp`.
-
+Save the shapefile as `ir.shp` in this directory.
 
 ---
 
 ## Notes
 
-The preprocessing scripts assume that all input files are located directly in the `data/` directory.
+The preprocessing scripts expect all input files to be located directly in the `data/` directory with the filenames shown above.
