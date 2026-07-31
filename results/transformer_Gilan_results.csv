@@ -1,2 +1,0 @@
-province,model,fold,type,accuracy,f1_macro,f1_weighted,precision_macro,recall_macro
-Gilan,Transformer,test,test,0.5697201626405166,0.44201161158300495,0.6102282955795607,0.3952289963149843,0.5478681442524973
