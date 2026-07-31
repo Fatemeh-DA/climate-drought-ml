@@ -141,9 +141,7 @@ The original datasets are publicly available.
 | Dataset | Source |
 |----------|--------|
 | ERA5 Monthly Climate Data | Copernicus Climate Change Service |
-| NAO | NOAA PSL |
-| SOI | NOAA PSL |
-| ONI | NOAA PSL |
+| NAO, SOI, and ONI | NOAA PSL |
 
 
 The datasets are publicly available and are therefore not included in this repository. Download instructions are provided in **data/README.md**.
