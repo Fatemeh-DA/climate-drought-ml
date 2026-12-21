@@ -225,5 +225,3 @@ If you use this repository in your research, please cite
 ## License
 
 This project is released under the MIT License.
-
-If you find this repository useful, please consider starring it.
